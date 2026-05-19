@@ -32,16 +32,21 @@ export function MateriaNode({ data }) {
   const nodeRef   = useRef(null)
   const pickerRef = useRef(null)
 
-  // Cerrar al clickear fuera del nodo Y del picker (portal)
+  // Cerrar al clickear/tocar fuera del nodo Y del picker (portal)
   useEffect(() => {
     if (!abierto) return
     function onDown(e) {
-      const fueraDeNodo   = nodeRef.current   && !nodeRef.current.contains(e.target)
-      const fueraDePicker = pickerRef.current && !pickerRef.current.contains(e.target)
+      const target = e.touches ? e.touches[0]?.target : e.target
+      const fueraDeNodo   = nodeRef.current   && !nodeRef.current.contains(target)
+      const fueraDePicker = pickerRef.current && !pickerRef.current.contains(target)
       if (fueraDeNodo && fueraDePicker) setAbierto(false)
     }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    document.addEventListener('touchstart', onDown)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('touchstart', onDown)
+    }
   }, [abierto])
 
   function handleClick(e) {
@@ -49,7 +54,10 @@ export function MateriaNode({ data }) {
     e.stopPropagation()
     if (!abierto) {
       const rect = nodeRef.current.getBoundingClientRect()
-      setPickerPos({ top: rect.bottom + 6, left: rect.left })
+      const pickerWidth = 216
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - pickerWidth))
+      const top = rect.bottom + 6
+      setPickerPos({ top, left })
     }
     setAbierto(prev => !prev)
   }

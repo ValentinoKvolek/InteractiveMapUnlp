@@ -14,6 +14,7 @@ import '@xyflow/react/dist/style.css'
 import dagre from '@dagrejs/dagre'
 import { ESTADOS } from '../hooks/useCarrera'
 import { useTheme } from '../context/ThemeContext'
+import { useIsMobile } from '../hooks/useIsMobile'
 import { MateriaNode } from './MateriaNode'
 
 const NODE_W = 200
@@ -58,6 +59,7 @@ function getIdsParaFoco(progreso, materias) {
 
 function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, theme: t }) {
   const { fitView } = useReactFlow()
+  const isMobile = useIsMobile()
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
   const initialFitDone = useRef(false)
@@ -113,7 +115,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
       initialFitDone.current = true
       const idsFoco = getIdsParaFoco(progreso, materias)
       setTimeout(() => {
-        fitView({ nodes: idsFoco.map(id => ({ id })), duration: 600, padding: 0.35, maxZoom: 1.1 })
+        fitView({ nodes: idsFoco.map(id => ({ id })), duration: 600, padding: isMobile ? 0.1 : 0.35, maxZoom: 1.1 })
       }, 80)
     }
   }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, t])
@@ -131,16 +133,18 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
     >
       <Background variant="dots" color={t.diagramaDots} gap={28} size={1} style={{ background: t.diagramaBg }} />
       <Controls style={{ background: t.controlsBg, border: `1px solid ${t.border}`, borderRadius: 6, overflow: 'hidden' }} />
-      <MiniMap
-        nodeColor={node => {
-          const est = node.data?.estado
-          return t.estados[est]?.border || t.border
-        }}
-        style={{ background: t.minimapBg, border: `1px solid ${t.border}`, borderRadius: 6 }}
-        maskColor={t.name === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(200,180,180,0.4)'}
-        pannable
-        zoomable
-      />
+      {!isMobile && (
+        <MiniMap
+          nodeColor={node => {
+            const est = node.data?.estado
+            return t.estados[est]?.border || t.border
+          }}
+          style={{ background: t.minimapBg, border: `1px solid ${t.border}`, borderRadius: 6 }}
+          maskColor={t.name === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(200,180,180,0.4)'}
+          pannable
+          zoomable
+        />
+      )}
     </ReactFlow>
   )
 }

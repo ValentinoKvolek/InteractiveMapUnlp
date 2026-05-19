@@ -99,7 +99,7 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
                 title={t.name === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
                 style={ghostBtn(t)}
               >
-                {t.name === 'dark' ? '◑' : '◐'}
+                {t.name === 'dark' ? '◑ claro' : '◐ oscuro'}
               </button>
             )}
           </div>

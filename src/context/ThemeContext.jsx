@@ -88,7 +88,7 @@ const ThemeContext = createContext(null)
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() =>
-    localStorage.getItem('unlp-tema') === 'light' ? LIGHT : DARK
+    localStorage.getItem('unlp-tema') === 'dark' ? DARK : LIGHT
   )
 
   function toggleTheme() {

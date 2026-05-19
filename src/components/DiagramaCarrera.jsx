@@ -115,7 +115,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
       initialFitDone.current = true
       const idsFoco = getIdsParaFoco(progreso, materias)
       setTimeout(() => {
-        fitView({ nodes: idsFoco.map(id => ({ id })), duration: 600, padding: isMobile ? 0.1 : 0.35, maxZoom: 1.1 })
+        fitView({ nodes: idsFoco.map(id => ({ id })), duration: 600, padding: isMobile ? 0.05 : 0.35, maxZoom: isMobile ? 1.8 : 1.1 })
       }, 80)
     }
   }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, t])

@@ -127,6 +127,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       nodeTypes={nodeTypes}
+      nodesDraggable={false}
       minZoom={0.15}
       maxZoom={2}
       proOptions={{ hideAttribution: true }}

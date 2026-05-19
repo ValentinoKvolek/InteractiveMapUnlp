@@ -36,13 +36,13 @@ export function MateriaNode({ data }) {
   useEffect(() => {
     if (!abierto) return
     function onDown(e) {
-      const target = e.touches ? e.touches[0]?.target : e.target
+      const target = e.touches ? (e.touches[0]?.target ?? null) : e.target
       const fueraDeNodo   = nodeRef.current   && !nodeRef.current.contains(target)
       const fueraDePicker = pickerRef.current && !pickerRef.current.contains(target)
       if (fueraDeNodo && fueraDePicker) setAbierto(false)
     }
     document.addEventListener('mousedown', onDown)
-    document.addEventListener('touchstart', onDown)
+    document.addEventListener('touchstart', onDown, { passive: true })
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('touchstart', onDown)

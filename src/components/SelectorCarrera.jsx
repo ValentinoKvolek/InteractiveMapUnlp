@@ -53,7 +53,7 @@ export function SelectorCarrera({ onSeleccionar }) {
 
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100svh',
       background: bg,
       display: 'flex',
       alignItems: 'center',

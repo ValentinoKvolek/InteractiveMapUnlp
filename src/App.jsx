@@ -45,7 +45,7 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
   const porcentaje = Math.round((stats.aprobadas / stats.total) * 100)
 
   return (
-    <div style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', background: t.root, fontFamily: "'Outfit', system-ui, sans-serif" }}>
+    <div style={{ width: '100vw', height: '100svh', display: 'flex', flexDirection: 'column', background: t.root, fontFamily: "'Outfit', system-ui, sans-serif" }}>
       <header className="anim-fade-in" style={{ flexShrink: 0, background: t.header, borderBottom: `1px solid ${t.border}`, padding: isMobile ? '8px 14px 7px' : '12px 24px 10px' }}>
 
         {/* Fila superior */}

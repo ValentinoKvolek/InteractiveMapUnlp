@@ -58,7 +58,7 @@ function getIdsParaFoco(progreso, materias) {
 }
 
 function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, theme: t }) {
-  const { fitView } = useReactFlow()
+  const { fitView, setViewport } = useReactFlow()
   const isMobile = useIsMobile()
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
@@ -114,12 +114,25 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
     if (!initialFitDone.current) {
       initialFitDone.current = true
       const idsFoco = getIdsParaFoco(progreso, materias)
-      const nodosFoco = isMobile ? idsFoco.slice(0, 1) : idsFoco
+
       setTimeout(() => {
-        fitView({ nodes: nodosFoco.map(id => ({ id })), duration: 600, padding: isMobile ? 0.08 : 0.35, maxZoom: isMobile ? 1.5 : 1.1 })
+        // Leer window.innerWidth en el momento exacto de ejecutar, no en la closure
+        if (window.innerWidth < 640 && idsFoco.length > 0) {
+          const pos = positions[idsFoco[0]]
+          if (pos) {
+            const zoom = 1.4
+            setViewport({
+              x: window.innerWidth  / 2 - (pos.x + NODE_W / 2) * zoom,
+              y: window.innerHeight / 2 - (pos.y + NODE_H / 2) * zoom,
+              zoom,
+            }, { duration: 600 })
+          }
+        } else {
+          fitView({ nodes: idsFoco.map(id => ({ id })), duration: 600, padding: 0.35, maxZoom: 1.1 })
+        }
       }, 80)
     }
-  }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, t])
+  }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, setViewport, t])
 
   return (
     <ReactFlow

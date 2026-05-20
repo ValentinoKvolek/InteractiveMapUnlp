@@ -211,6 +211,18 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
         }}>
           <span style={{ color: t.textFaint }}>by Valentino Kvolek</span>
           <a
+            href="mailto:valenkvolek@gmail.com"
+            title="¿Bug, sugerencia o feedback? Escribime"
+            style={{ color: t.textMuted, display: 'flex', alignItems: 'center', transition: 'color 0.15s' }}
+            onMouseEnter={e => e.currentTarget.style.color = t.textPrimary}
+            onMouseLeave={e => e.currentTarget.style.color = t.textMuted}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+            </svg>
+          </a>
+          <a
             href="https://github.com/ValentinoKvolek/InteractiveMapUnlp"
             target="_blank"
             rel="noopener noreferrer"

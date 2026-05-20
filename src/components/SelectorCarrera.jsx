@@ -246,8 +246,20 @@ export function SelectorCarrera({ onSeleccionar }) {
 
         {/* Footer */}
         <div className="anim-fade-up anim-fade-up-d4" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 11, color: t.textFaint, letterSpacing: '0.1px', marginBottom: 16 }}>
+          <p style={{ fontSize: 11, color: t.textFaint, letterSpacing: '0.1px', marginBottom: 12 }}>
             El progreso se guarda en tu navegador, por separado para cada carrera.
+          </p>
+
+          <p style={{ fontSize: 12, color: t.textMuted, letterSpacing: '0.1px', marginBottom: 14, lineHeight: 1.6 }}>
+            ¿Encontraste un bug, tenés una sugerencia o querés dar feedback?{' '}
+            <a
+              href="mailto:valenkvolek@gmail.com"
+              style={{ color: t.accent, textDecoration: 'none', transition: 'opacity 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.opacity = '0.75'}
+              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+            >
+              Escribime
+            </a>
           </p>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>

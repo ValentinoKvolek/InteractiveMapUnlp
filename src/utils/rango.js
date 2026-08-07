@@ -5,7 +5,14 @@ export const RANGOS = [
   { id: 'diamante', label: 'Diamante', min: 75, color: '#5ED4E0', colorDim: '#2FAEC0', glow: 'rgba(94,212,224,0.45)' },
 ]
 
-export function getRango(porcentaje) {
+// Rangos especiales: no se calculan por porcentaje, sino por cercanía al recibido
+export const OBSIDIANA = { id: 'obsidiana', label: 'Obsidiana', color: '#9D4EDD', colorDim: '#7B2CBF', glow: 'rgba(157,78,221,0.45)' }
+export const ZAFIRO    = { id: 'zafiro',    label: 'Zafiro',    color: '#4C8DFF', colorDim: '#2F5FCC', glow: 'rgba(76,141,255,0.45)' }
+
+export function getRango({ porcentaje, faltantes, recibido }) {
+  if (recibido) return ZAFIRO
+  if (faltantes <= 2) return OBSIDIANA
+
   let actual = RANGOS[0]
   for (const r of RANGOS) {
     if (porcentaje >= r.min) actual = r

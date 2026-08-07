@@ -48,7 +48,8 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
 
   const faltantes = stats.total - stats.aprobadas - stats.regulares - stats.pendientes
   const porcentaje = Math.round(((stats.aprobadas + stats.pendientes * 0.85 + stats.regulares * 0.5) / stats.total) * 100)
-  const rango = getRango(porcentaje)
+  const recibido = stats.aprobadas === stats.total
+  const rango = getRango({ porcentaje, faltantes, recibido })
 
   async function exportarTarjeta() {
     if (!cardRef.current || exportando) return

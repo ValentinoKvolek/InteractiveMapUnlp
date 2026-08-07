@@ -58,3 +58,11 @@ body {
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Evita el blur de texto/bordes al hacer zoom en el diagrama: fuerza
+   una capa de composición GPU dedicada en vez de un escalado por software */
+.react-flow__viewport {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}

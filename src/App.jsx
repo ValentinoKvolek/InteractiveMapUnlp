@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+import { toPng } from 'html-to-image'
 import { useCarrera } from './hooks/useCarrera'
 import { DiagramaCarrera } from './components/DiagramaCarrera'
 import { SelectorCarrera } from './components/SelectorCarrera'
+import { RankCard } from './components/RankCard'
 import { useTheme } from './context/ThemeContext'
 import { useIsMobile } from './hooks/useIsMobile'
+import { getRango } from './utils/rango'
 import logo from './assets/logo.png'
 import * as LI from './data/licenciaturaInformatica'
 import * as LS from './data/licenciaturaSistemas'
@@ -40,9 +43,26 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
   const isMobile = useIsMobile()
   const { progreso, fijarEstado, resetear, puedeRendirFinal, correlativasFinalFaltantes, stats } = useCarrera(materias, carreraInfo.id)
   const [confirmarReset, setConfirmarReset] = useState(false)
+  const [exportando, setExportando] = useState(false)
+  const cardRef = useRef(null)
 
   const faltantes = stats.total - stats.aprobadas - stats.regulares - stats.pendientes
   const porcentaje = Math.round((stats.aprobadas / stats.total) * 100)
+  const rango = getRango(porcentaje)
+
+  async function exportarTarjeta() {
+    if (!cardRef.current || exportando) return
+    setExportando(true)
+    try {
+      const dataUrl = await toPng(cardRef.current, { pixelRatio: 2 })
+      const a = document.createElement('a')
+      a.href = dataUrl
+      a.download = `unlp-${carreraInfo.id.toLowerCase()}-rango-${rango.id}.png`
+      a.click()
+    } finally {
+      setExportando(false)
+    }
+  }
 
   return (
     <div style={{ width: '100vw', height: '100svh', display: 'flex', flexDirection: 'column', background: t.root, fontFamily: "'Outfit', system-ui, sans-serif" }}>
@@ -80,6 +100,13 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
           </div>
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button
+              onClick={exportarTarjeta}
+              disabled={exportando}
+              style={{ ...ghostBtn(t), color: rango.color, borderColor: rango.color, opacity: exportando ? 0.6 : 1, cursor: exportando ? 'default' : 'pointer' }}
+            >
+              {exportando ? '...' : (isMobile ? '🏆' : `🏆 ${rango.label}`)}
+            </button>
             {confirmarReset ? (
               <>
                 <button
@@ -259,6 +286,11 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
           puedeRendirFinal={puedeRendirFinal}
           correlativasFinalFaltantes={correlativasFinalFaltantes}
         />
+      </div>
+
+      {/* Tarjeta de rango: fuera de pantalla, solo se usa para capturar la imagen */}
+      <div style={{ position: 'fixed', top: 0, left: -99999, pointerEvents: 'none' }}>
+        <RankCard ref={cardRef} carreraInfo={carreraInfo} stats={stats} porcentaje={porcentaje} rango={rango} theme={t} />
       </div>
     </div>
   )

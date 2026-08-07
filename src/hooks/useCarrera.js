@@ -106,7 +106,7 @@ export function useCarrera(materias, carreraId) {
   }, [progreso, materias])
 
   const stats = {
-    total:     materias.filter(m => !m.esTesina).length,
+    total:     materias.length,
     aprobadas: Object.values(progreso).filter(e => e === ESTADOS.APROBADA).length,
     pendientes:Object.values(progreso).filter(e => e === ESTADOS.FINAL_PENDIENTE).length,
     regulares: Object.values(progreso).filter(e => e === ESTADOS.REGULAR).length,

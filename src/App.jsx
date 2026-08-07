@@ -41,7 +41,7 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
   const { progreso, fijarEstado, resetear, puedeRendirFinal, correlativasFinalFaltantes, stats } = useCarrera(materias, carreraInfo.id)
   const [confirmarReset, setConfirmarReset] = useState(false)
 
-  const faltantes = stats.total - stats.aprobadas
+  const faltantes = stats.total - stats.aprobadas - stats.regulares - stats.pendientes
   const porcentaje = Math.round((stats.aprobadas / stats.total) * 100)
 
   return (

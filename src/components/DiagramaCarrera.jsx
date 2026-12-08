@@ -15,8 +15,10 @@ import dagre from '@dagrejs/dagre'
 import { ESTADOS } from '../hooks/useCarrera'
 import { useTheme } from '../context/ThemeContext'
 import { PickerContext } from '../context/pickerContext'
+import { HighlightContext } from '../context/highlightContext'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { MateriaNode } from './MateriaNode'
+import { CorrelativaEdge } from './CorrelativaEdge'
 
 const NODE_W = 200
 const NODE_H = 95
@@ -47,6 +49,66 @@ const EDGE_COLOR = {
 }
 
 const nodeTypes = { materia: MateriaNode }
+const edgeTypes = { correlativa: CorrelativaEdge }
+
+function computeHighlightPath(materias, fromId, targetId) {
+  const edgeIds = new Set()
+  const nodeIds = new Set([fromId, targetId])
+
+  const fromMateria = materias.find(m => m.id === fromId)
+  if (fromMateria?.correlativasCursar.includes(targetId)) {
+    edgeIds.add(`${targetId}->${fromId}`)
+    return { edgeIds, nodeIds }
+  }
+
+  // Fallback para correlativas indirectas: ilumina todos los caminos dirigidos de targetId a fromId
+  const forward = new Map()
+  const backward = new Map()
+  for (const m of materias) {
+    for (const corrId of m.correlativasCursar) {
+      if (!forward.has(corrId)) forward.set(corrId, [])
+      forward.get(corrId).push(m.id)
+      if (!backward.has(m.id)) backward.set(m.id, [])
+      backward.get(m.id).push(corrId)
+    }
+  }
+
+  const reachableFromTarget = new Set([targetId])
+  const q1 = [targetId]
+  while (q1.length) {
+    const cur = q1.shift()
+    for (const nxt of forward.get(cur) || []) {
+      if (!reachableFromTarget.has(nxt)) {
+        reachableFromTarget.add(nxt)
+        q1.push(nxt)
+      }
+    }
+  }
+
+  const canReachFrom = new Set([fromId])
+  const q2 = [fromId]
+  while (q2.length) {
+    const cur = q2.shift()
+    for (const prev of backward.get(cur) || []) {
+      if (!canReachFrom.has(prev)) {
+        canReachFrom.add(prev)
+        q2.push(prev)
+      }
+    }
+  }
+
+  for (const m of materias) {
+    if (!reachableFromTarget.has(m.id) || !canReachFrom.has(m.id)) continue
+    nodeIds.add(m.id)
+    for (const corrId of m.correlativasCursar) {
+      if (reachableFromTarget.has(corrId) && canReachFrom.has(corrId)) {
+        edgeIds.add(`${corrId}->${m.id}`)
+      }
+    }
+  }
+
+  return { edgeIds, nodeIds }
+}
 
 const PRIORIDAD_FOCO = [ESTADOS.CURSANDO, ESTADOS.FINAL_PENDIENTE, ESTADOS.REGULAR, ESTADOS.DISPONIBLE, ESTADOS.APROBADA]
 
@@ -64,6 +126,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
   const [modalState, setModalState] = useState({ id: null, listo: false })
+  const [hoveredCorrelativa, setHoveredCorrelativa] = useState(null)
   const initialFitDone = useRef(false)
   const wrapperRef = useRef(null)
   const openSeqRef = useRef(0)
@@ -137,6 +200,40 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
     [abiertoActivoId, pickerVisibleId, abrir, confirmarApertura, cerrar]
   )
 
+  const onHoverCorrelativa = useCallback((fromId, targetId) => {
+    setHoveredCorrelativa({ fromId, targetId })
+  }, [])
+
+  const onLeaveCorrelativa = useCallback((fromId, targetId) => {
+    setHoveredCorrelativa(prev =>
+      prev && prev.fromId === fromId && prev.targetId === targetId ? null : prev
+    )
+  }, [])
+
+  const activeHover = useMemo(() => {
+    if (!hoveredCorrelativa || modalAbierto) return null
+    const { fromId, targetId } = hoveredCorrelativa
+    if (!materias.some(m => m.id === fromId) || !materias.some(m => m.id === targetId)) return null
+    const faltantes = correlativasFinalFaltantes(fromId)
+    if (!faltantes.some(m => m.id === targetId)) return null
+    return hoveredCorrelativa
+  }, [hoveredCorrelativa, modalAbierto, materias, correlativasFinalFaltantes])
+
+  const highlightPath = useMemo(() => {
+    if (!activeHover) return null
+    return computeHighlightPath(materias, activeHover.fromId, activeHover.targetId)
+  }, [activeHover, materias])
+
+  const highlightContextValue = useMemo(
+    () => ({
+      activeHover,
+      highlightedNodes: highlightPath?.nodeIds ?? null,
+      onHoverCorrelativa,
+      onLeaveCorrelativa,
+    }),
+    [activeHover, highlightPath, onHoverCorrelativa, onLeaveCorrelativa]
+  )
+
   useEffect(() => {
     if (!modalAbierto) return
 
@@ -205,7 +302,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
           id: `${corrId}->${m.id}`,
           source: corrId,
           target: m.id,
-          type: 'smoothstep',
+          type: 'correlativa',
           animated: sourceEstado === ESTADOS.CURSANDO || sourceEstado === ESTADOS.REGULAR,
           style: {
             stroke: color,
@@ -243,42 +340,90 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
     }
   }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, setViewport, t])
 
+  const renderedNodes = useMemo(() => {
+    if (!highlightPath || !activeHover) return nodes
+    return nodes.map(node => {
+      if (!highlightPath.nodeIds.has(node.id)) return node
+      return {
+        ...node,
+        zIndex: node.id === activeHover.targetId ? 1002 : 1001,
+      }
+    })
+  }, [nodes, highlightPath, activeHover])
+
+  const renderedEdges = useMemo(() => {
+    if (!highlightPath) return edges
+    const isDark = t.name === 'dark'
+    const yellow = isDark ? '#FACC15' : '#EAB308'
+    return edges.map(edge => {
+      if (highlightPath.edgeIds.has(edge.id)) {
+        return {
+          ...edge,
+          animated: false,
+          zIndex: 1000,
+          data: { isHighlighted: true, isDark },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: yellow,
+            width: 11,
+            height: 11,
+          },
+        }
+      }
+      return {
+        ...edge,
+        zIndex: 0,
+        data: { isHighlighted: false, isDark },
+        style: {
+          ...edge.style,
+          opacity: 0.14,
+        },
+      }
+    })
+  }, [edges, highlightPath, t.name])
+
   return (
     <PickerContext.Provider value={pickerContextValue}>
-      <ReactFlow
-        ref={wrapperRef}
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        nodeTypes={nodeTypes}
-        nodesDraggable={false}
-        panOnDrag={!modalAbierto}
-        zoomOnScroll={!modalAbierto}
-        zoomOnPinch={!modalAbierto}
-        zoomOnDoubleClick={!modalAbierto}
-        panActivationKeyCode={modalAbierto ? null : undefined}
-        zoomActivationKeyCode={modalAbierto ? null : undefined}
-        autoPanOnNodeFocus={!modalAbierto}
-        minZoom={0.15}
-        maxZoom={2}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background variant="dots" color={t.diagramaDots} gap={28} size={1} style={{ background: t.diagramaBg }} />
-        <Controls style={{ background: t.controlsBg, border: `1px solid ${t.border}`, borderRadius: 6, overflow: 'hidden' }} />
-        {!isMobile && (
-          <MiniMap
-            nodeColor={node => {
-              const est = node.data?.estado
-              return t.estados[est]?.border || t.border
-            }}
-            style={{ background: t.minimapBg, border: `1px solid ${t.border}`, borderRadius: 6 }}
-            maskColor={t.name === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(200,180,180,0.4)'}
-            pannable={!modalAbierto}
-            zoomable={!modalAbierto}
-          />
-        )}
-      </ReactFlow>
+      <HighlightContext.Provider value={highlightContextValue}>
+        <ReactFlow
+          ref={wrapperRef}
+          nodes={renderedNodes}
+          edges={renderedEdges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          nodesDraggable={false}
+          panOnDrag={!modalAbierto}
+          zoomOnScroll={!modalAbierto}
+          zoomOnPinch={!modalAbierto}
+          zoomOnDoubleClick={!modalAbierto}
+          panActivationKeyCode={modalAbierto ? null : undefined}
+          zoomActivationKeyCode={modalAbierto ? null : undefined}
+          autoPanOnNodeFocus={!modalAbierto}
+          minZoom={0.15}
+          maxZoom={2}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background variant="dots" color={t.diagramaDots} gap={28} size={1} style={{ background: t.diagramaBg }} />
+          <Controls style={{ background: t.controlsBg, border: `1px solid ${t.border}`, borderRadius: 6, overflow: 'hidden' }} />
+          {!isMobile && (
+            <MiniMap
+              nodeColor={node => {
+                if (activeHover?.targetId === node.id) {
+                  return t.name === 'dark' ? '#FACC15' : '#EAB308'
+                }
+                const est = node.data?.estado
+                return t.estados[est]?.border || t.border
+              }}
+              style={{ background: t.minimapBg, border: `1px solid ${t.border}`, borderRadius: 6 }}
+              maskColor={t.name === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(200,180,180,0.4)'}
+              pannable={!modalAbierto}
+              zoomable={!modalAbierto}
+            />
+          )}
+        </ReactFlow>
+      </HighlightContext.Provider>
     </PickerContext.Provider>
   )
 }

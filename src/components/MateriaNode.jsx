@@ -4,6 +4,7 @@ import { Handle, Position } from '@xyflow/react'
 import { ESTADOS } from '../hooks/useCarrera'
 import { useTheme } from '../context/ThemeContext'
 import { PickerContext } from '../context/pickerContext'
+import { HighlightContext } from '../context/highlightContext'
 
 const ESTADO_LABELS = {
   [ESTADOS.BLOQUEADA]:       'Bloqueada',
@@ -51,11 +52,35 @@ function calcularPickerPos(rect) {
 export function MateriaNode({ data }) {
   const { theme: t } = useTheme()
   const { abiertoId, pickerVisibleId, abrir, confirmarApertura, cerrar } = useContext(PickerContext)
+  const { activeHover, highlightedNodes, onHoverCorrelativa, onLeaveCorrelativa } = useContext(HighlightContext)
   const { materia, estado, onFijar, puedeRendirFinal, correlativasFaltantes } = data
   const cfg           = t.estados[estado] || t.estados[ESTADOS.BLOQUEADA]
   const bloqueada     = estado === ESTADOS.BLOQUEADA
   const abierto       = !bloqueada && abiertoId === materia.id
   const pickerVisible = abierto && pickerVisibleId === materia.id
+
+  const isDark              = t.name === 'dark'
+  const isTargetHighlighted = activeHover?.targetId === materia.id
+  const isOriginHighlighted = activeHover?.fromId === materia.id
+  const isOnHighlightPath   = Boolean(highlightedNodes?.has(materia.id))
+  const isDimmedByHover     = Boolean(activeHover) && !isOnHighlightPath
+
+  const yellowBorder = isDark ? '#FACC15' : '#EAB308'
+  const nodeBorderColor = isTargetHighlighted
+    ? yellowBorder
+    : (isOnHighlightPath && !isOriginHighlighted)
+      ? (isDark ? 'rgba(250, 204, 21, 0.7)' : 'rgba(234, 179, 8, 0.8)')
+      : (abierto ? t.borderActive : cfg.border)
+  const nodeBoxShadow = isTargetHighlighted
+    ? (isDark
+        ? '0 0 0 2px #FACC15, 0 0 18px rgba(250, 204, 21, 0.55), 0 0 34px rgba(250, 204, 21, 0.25)'
+        : '0 0 0 2.5px #FACC15, 0 0 16px rgba(234, 179, 8, 0.55), 0 0 28px rgba(250, 204, 21, 0.3)')
+    : 'none'
+  const nodeOpacity = isTargetHighlighted || isOnHighlightPath
+    ? 1
+    : isDimmedByHover
+      ? (bloqueada ? 0.18 : 0.38)
+      : (bloqueada ? 0.4 : 1)
 
   const [pickerPos, setPickerPos] = useState({ top: 0, bottom: null, left: 0, openAbove: false })
   const nodeRef       = useRef(null)
@@ -141,6 +166,37 @@ export function MateriaNode({ data }) {
     cerrar()
   }
 
+  function renderCorrelativaChip(m) {
+    const isChipHovered = activeHover?.fromId === materia.id && activeHover?.targetId === m.id
+    return (
+      <span
+        key={m.id}
+        title={m.nombre}
+        onMouseEnter={() => onHoverCorrelativa(materia.id, m.id)}
+        onMouseLeave={() => onLeaveCorrelativa(materia.id, m.id)}
+        style={{
+          fontSize: 8.5,
+          fontFamily: "'DM Mono', monospace",
+          fontWeight: 600,
+          letterSpacing: '0.4px',
+          color: isChipHovered ? (isDark ? '#FEF08A' : '#854D0E') : cfg.text,
+          background: isChipHovered ? (isDark ? 'rgba(250, 204, 21, 0.18)' : '#FEF9C3') : cfg.badgeBg,
+          border: `1px solid ${isChipHovered ? yellowBorder : cfg.border}`,
+          boxShadow: isChipHovered
+            ? (isDark ? '0 0 8px rgba(250, 204, 21, 0.45)' : '0 0 6px rgba(234, 179, 8, 0.35)')
+            : 'none',
+          borderRadius: 3,
+          padding: '0.5px 4px',
+          lineHeight: 1.35,
+          cursor: 'pointer',
+          transition: 'background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease',
+        }}
+      >
+        {m.id}
+      </span>
+    )
+  }
+
   return (
     <>
       <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />
@@ -150,13 +206,14 @@ export function MateriaNode({ data }) {
           onClick={handleClick}
           style={{
             background: cfg.bg,
-            border: `1px solid ${abierto ? t.borderActive : cfg.border}`,
+            border: `1px solid ${nodeBorderColor}`,
+            boxShadow: nodeBoxShadow,
             cursor: bloqueada ? 'default' : 'pointer',
             width: 200,
             borderRadius: 8,
             padding: '10px 12px',
-            transition: 'border-color 0.15s ease, opacity 0.15s ease',
-            opacity: bloqueada ? 0.4 : 1,
+            transition: 'border-color 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease',
+            opacity: nodeOpacity,
             userSelect: 'none',
             position: 'relative',
           }}
@@ -176,33 +233,14 @@ export function MateriaNode({ data }) {
 
           {estado === ESTADOS.REGULAR && (
             <div style={{ marginTop: 6, borderTop: `1px solid ${cfg.border}`, paddingTop: 5 }}>
-              <p style={{ fontSize: 9, color: puedeRendirFinal ? '#6a9a6a' : (t.name === 'dark' ? '#e07a7a' : '#8b3030'), margin: 0 }}>
+              <p style={{ fontSize: 9, color: puedeRendirFinal ? '#6a9a6a' : (isDark ? '#e07a7a' : '#8b3030'), margin: 0 }}>
                 {puedeRendirFinal
                   ? 'Habilitado para rendir final'
                   : (correlativasFaltantes?.length > 0 ? 'Faltan correlativas para rendir:' : 'Faltan correlativas para rendir')}
               </p>
               {!puedeRendirFinal && correlativasFaltantes?.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
-                  {correlativasFaltantes.map(m => (
-                    <span
-                      key={m.id}
-                      title={m.nombre}
-                      style={{
-                        fontSize: 8.5,
-                        fontFamily: "'DM Mono', monospace",
-                        fontWeight: 600,
-                        letterSpacing: '0.4px',
-                        color: cfg.text,
-                        background: cfg.badgeBg,
-                        border: `1px solid ${cfg.border}`,
-                        borderRadius: 3,
-                        padding: '0.5px 4px',
-                        lineHeight: 1.35,
-                      }}
-                    >
-                      {m.id}
-                    </span>
-                  ))}
+                  {correlativasFaltantes.map(renderCorrelativaChip)}
                 </div>
               )}
             </div>
@@ -218,26 +256,7 @@ export function MateriaNode({ data }) {
                   <span style={{ fontSize: 9, color: cfg.badgeText, opacity: 0.75, marginRight: 1 }}>
                     Debe:
                   </span>
-                  {correlativasFaltantes.map(m => (
-                    <span
-                      key={m.id}
-                      title={m.nombre}
-                      style={{
-                        fontSize: 8.5,
-                        fontFamily: "'DM Mono', monospace",
-                        fontWeight: 600,
-                        letterSpacing: '0.4px',
-                        color: cfg.text,
-                        background: cfg.badgeBg,
-                        border: `1px solid ${cfg.border}`,
-                        borderRadius: 3,
-                        padding: '0.5px 4px',
-                        lineHeight: 1.35,
-                      }}
-                    >
-                      {m.id}
-                    </span>
-                  ))}
+                  {correlativasFaltantes.map(renderCorrelativaChip)}
                 </div>
               )}
             </div>

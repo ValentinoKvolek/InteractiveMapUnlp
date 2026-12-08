@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
   ReactFlow,
   Background,
@@ -14,6 +14,7 @@ import '@xyflow/react/dist/style.css'
 import dagre from '@dagrejs/dagre'
 import { ESTADOS } from '../hooks/useCarrera'
 import { useTheme } from '../context/ThemeContext'
+import { PickerContext } from '../context/pickerContext'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { MateriaNode } from './MateriaNode'
 
@@ -58,14 +59,122 @@ function getIdsParaFoco(progreso, materias) {
 }
 
 function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, theme: t }) {
-  const { fitView, setViewport } = useReactFlow()
+  const { fitView, setViewport, setCenter, getNode, getViewport } = useReactFlow()
   const isMobile = useIsMobile()
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
+  const [modalState, setModalState] = useState({ id: null, listo: false })
   const initialFitDone = useRef(false)
+  const wrapperRef = useRef(null)
+  const openSeqRef = useRef(0)
 
   // Layout se recalcula solo cuando cambia la carrera (materias)
   const positions = useMemo(() => buildLayout(materias), [materias])
+
+  const abiertoActivoId = useMemo(() => {
+    const id = modalState.id
+    if (!id) return null
+    if (!materias.some(m => m.id === id)) return null
+    const est = progreso[id]
+    if (!est || est === ESTADOS.BLOQUEADA) return null
+    return id
+  }, [modalState.id, materias, progreso])
+
+  const modalAbierto = abiertoActivoId !== null
+  const pickerVisibleId = modalState.listo ? abiertoActivoId : null
+
+  const cerrar = useCallback(() => {
+    openSeqRef.current += 1
+    setModalState({ id: null, listo: false })
+  }, [])
+
+  const abrir = useCallback(async (id) => {
+    const seq = ++openSeqRef.current
+    const node = getNode(id)
+    const pos = node?.position ?? positions[id]
+    if (!pos) {
+      setModalState({ id, listo: false })
+      return { ok: true, animo: false }
+    }
+
+    const width = node?.measured?.width ?? NODE_W
+    const height = node?.measured?.height ?? NODE_H
+    const cx = pos.x + width / 2
+    const cy = pos.y + height / 2
+    const vp = getViewport()
+    const wrapper = wrapperRef.current
+    const targetX = wrapper ? wrapper.clientWidth / 2 - cx * vp.zoom : null
+    const targetY = wrapper ? wrapper.clientHeight / 2 - cy * vp.zoom : null
+    const yaCentrado =
+      targetX !== null &&
+      targetY !== null &&
+      Math.hypot(targetX - vp.x, targetY - vp.y) < 2
+
+    setModalState({ id, listo: false })
+
+    if (yaCentrado) {
+      return { ok: true, animo: false }
+    }
+
+    const duration = 260
+    await Promise.race([
+      setCenter(cx, cy, { zoom: vp.zoom, duration }),
+      new Promise(resolve => setTimeout(resolve, duration + 80)),
+    ])
+
+    if (openSeqRef.current !== seq) {
+      return { ok: false, animo: true }
+    }
+    return { ok: true, animo: true }
+  }, [getNode, getViewport, positions, setCenter])
+
+  const confirmarApertura = useCallback((id) => {
+    setModalState(prev => (prev.id === id ? { id, listo: true } : prev))
+  }, [])
+
+  const pickerContextValue = useMemo(
+    () => ({ abiertoId: abiertoActivoId, pickerVisibleId, abrir, confirmarApertura, cerrar }),
+    [abiertoActivoId, pickerVisibleId, abrir, confirmarApertura, cerrar]
+  )
+
+  useEffect(() => {
+    if (!modalAbierto) return
+
+    function preventWheel(e) {
+      e.preventDefault()
+    }
+    function preventMultiTouch(e) {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault()
+      }
+    }
+    function preventGesture(e) {
+      e.preventDefault()
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        cerrar()
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) {
+        e.preventDefault()
+      }
+    }
+
+    window.addEventListener('wheel', preventWheel, { passive: false })
+    window.addEventListener('touchmove', preventMultiTouch, { passive: false })
+    window.addEventListener('gesturestart', preventGesture, { passive: false })
+    window.addEventListener('gesturechange', preventGesture, { passive: false })
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      window.removeEventListener('wheel', preventWheel)
+      window.removeEventListener('touchmove', preventMultiTouch)
+      window.removeEventListener('gesturestart', preventGesture)
+      window.removeEventListener('gesturechange', preventGesture)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [modalAbierto, cerrar])
 
   useEffect(() => {
     // Reset fit cuando cambia la carrera
@@ -135,32 +244,42 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
   }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, setViewport, t])
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      nodeTypes={nodeTypes}
-      nodesDraggable={false}
-      minZoom={0.15}
-      maxZoom={2}
-      proOptions={{ hideAttribution: true }}
-    >
-      <Background variant="dots" color={t.diagramaDots} gap={28} size={1} style={{ background: t.diagramaBg }} />
-      <Controls style={{ background: t.controlsBg, border: `1px solid ${t.border}`, borderRadius: 6, overflow: 'hidden' }} />
-      {!isMobile && (
-        <MiniMap
-          nodeColor={node => {
-            const est = node.data?.estado
-            return t.estados[est]?.border || t.border
-          }}
-          style={{ background: t.minimapBg, border: `1px solid ${t.border}`, borderRadius: 6 }}
-          maskColor={t.name === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(200,180,180,0.4)'}
-          pannable
-          zoomable
-        />
-      )}
-    </ReactFlow>
+    <PickerContext.Provider value={pickerContextValue}>
+      <ReactFlow
+        ref={wrapperRef}
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        nodeTypes={nodeTypes}
+        nodesDraggable={false}
+        panOnDrag={!modalAbierto}
+        zoomOnScroll={!modalAbierto}
+        zoomOnPinch={!modalAbierto}
+        zoomOnDoubleClick={!modalAbierto}
+        panActivationKeyCode={modalAbierto ? null : undefined}
+        zoomActivationKeyCode={modalAbierto ? null : undefined}
+        autoPanOnNodeFocus={!modalAbierto}
+        minZoom={0.15}
+        maxZoom={2}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background variant="dots" color={t.diagramaDots} gap={28} size={1} style={{ background: t.diagramaBg }} />
+        <Controls style={{ background: t.controlsBg, border: `1px solid ${t.border}`, borderRadius: 6, overflow: 'hidden' }} />
+        {!isMobile && (
+          <MiniMap
+            nodeColor={node => {
+              const est = node.data?.estado
+              return t.estados[est]?.border || t.border
+            }}
+            style={{ background: t.minimapBg, border: `1px solid ${t.border}`, borderRadius: 6 }}
+            maskColor={t.name === 'dark' ? 'rgba(0,0,0,0.6)' : 'rgba(200,180,180,0.4)'}
+            pannable={!modalAbierto}
+            zoomable={!modalAbierto}
+          />
+        )}
+      </ReactFlow>
+    </PickerContext.Provider>
   )
 }
 

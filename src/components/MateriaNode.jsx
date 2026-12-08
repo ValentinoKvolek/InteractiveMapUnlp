@@ -175,9 +175,37 @@ export function MateriaNode({ data }) {
           </p>
 
           {estado === ESTADOS.REGULAR && (
-            <p style={{ marginTop: 6, fontSize: 9, color: puedeRendirFinal ? '#6a9a6a' : '#8b4444', borderTop: `1px solid ${cfg.border}`, paddingTop: 5 }}>
-              {puedeRendirFinal ? 'Habilitado para rendir final' : 'Faltan correlativas para rendir'}
-            </p>
+            <div style={{ marginTop: 6, borderTop: `1px solid ${cfg.border}`, paddingTop: 5 }}>
+              <p style={{ fontSize: 9, color: puedeRendirFinal ? '#6a9a6a' : (t.name === 'dark' ? '#e07a7a' : '#8b3030'), margin: 0 }}>
+                {puedeRendirFinal
+                  ? 'Habilitado para rendir final'
+                  : (correlativasFaltantes?.length > 0 ? 'Faltan correlativas para rendir:' : 'Faltan correlativas para rendir')}
+              </p>
+              {!puedeRendirFinal && correlativasFaltantes?.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
+                  {correlativasFaltantes.map(m => (
+                    <span
+                      key={m.id}
+                      title={m.nombre}
+                      style={{
+                        fontSize: 8.5,
+                        fontFamily: "'DM Mono', monospace",
+                        fontWeight: 600,
+                        letterSpacing: '0.4px',
+                        color: cfg.text,
+                        background: cfg.badgeBg,
+                        border: `1px solid ${cfg.border}`,
+                        borderRadius: 3,
+                        padding: '0.5px 4px',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      {m.id}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
 
           {estado === ESTADOS.FINAL_PENDIENTE && (
@@ -186,15 +214,31 @@ export function MateriaNode({ data }) {
                 Final rendido — pendiente de acreditación
               </p>
               {correlativasFaltantes?.length > 0 && (
-                <p style={{ fontSize: 9, color: cfg.badgeText, opacity: 0.6, margin: 0 }}>
-                  Debe:{' '}
-                  {correlativasFaltantes.map((m, i) => (
-                    <span key={m.id}>
-                      <span style={{ opacity: 1, color: cfg.text }}>{m.id}</span>
-                      {i < correlativasFaltantes.length - 1 ? ', ' : ''}
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 3 }}>
+                  <span style={{ fontSize: 9, color: cfg.badgeText, opacity: 0.75, marginRight: 1 }}>
+                    Debe:
+                  </span>
+                  {correlativasFaltantes.map(m => (
+                    <span
+                      key={m.id}
+                      title={m.nombre}
+                      style={{
+                        fontSize: 8.5,
+                        fontFamily: "'DM Mono', monospace",
+                        fontWeight: 600,
+                        letterSpacing: '0.4px',
+                        color: cfg.text,
+                        background: cfg.badgeBg,
+                        border: `1px solid ${cfg.border}`,
+                        borderRadius: 3,
+                        padding: '0.5px 4px',
+                        lineHeight: 1.35,
+                      }}
+                    >
+                      {m.id}
                     </span>
                   ))}
-                </p>
+                </div>
               )}
             </div>
           )}

@@ -23,9 +23,9 @@ const OPCIONES = [
   ESTADOS.APROBADA,
 ]
 
-function calcularPickerPos(rect) {
+function calcularPickerPos(rect, extraHeight = 0) {
   const pickerWidth = 200
-  const estimatedHeight = 206
+  const estimatedHeight = 206 + extraHeight
   const margin = 8
   const centeredLeft = rect.left + rect.width / 2 - pickerWidth / 2
   const left = Math.max(margin, Math.min(centeredLeft, window.innerWidth - pickerWidth - margin))
@@ -53,7 +53,8 @@ export function MateriaNode({ data }) {
   const { theme: t } = useTheme()
   const { abiertoId, pickerVisibleId, abrir, confirmarApertura, cerrar } = useContext(PickerContext)
   const { activeHover, highlightedNodes, onHoverCorrelativa, onLeaveCorrelativa } = useContext(HighlightContext)
-  const { materia, estado, onFijar, puedeRendirFinal, correlativasFaltantes } = data
+  const { materia, estado, onFijar, puedeAprobar, puedeRendirFinal, correlativasFaltantes } = data
+  const habilitadaParaAprobar = puedeAprobar ?? puedeRendirFinal
   const cfg           = t.estados[estado] || t.estados[ESTADOS.BLOQUEADA]
   const bloqueada     = estado === ESTADOS.BLOQUEADA
   const abierto       = !bloqueada && abiertoId === materia.id
@@ -150,7 +151,10 @@ export function MateriaNode({ data }) {
     const posicionarYAbrir = () => {
       if (!nodeRef.current) return
       const rect = nodeRef.current.getBoundingClientRect()
-      setPickerPos(calcularPickerPos(rect))
+      const extraHeight = !habilitadaParaAprobar
+        ? 28 + Math.ceil((correlativasFaltantes?.length || 1) / 3) * 14
+        : 0
+      setPickerPos(calcularPickerPos(rect, extraHeight))
       confirmarApertura(materia.id)
     }
     if (res.animo) {
@@ -162,6 +166,7 @@ export function MateriaNode({ data }) {
 
   function handleSelect(e, nuevoEstado) {
     e.stopPropagation()
+    if (nuevoEstado === ESTADOS.APROBADA && !habilitadaParaAprobar) return
     onFijar(nuevoEstado)
     cerrar()
   }
@@ -336,11 +341,15 @@ export function MateriaNode({ data }) {
                 Cambiar estado
               </p>
               {OPCIONES.map(op => {
-                const opCfg  = t.estados[op]
-                const activo = estado === op
+                const opCfg         = t.estados[op]
+                const activo        = estado === op
+                const deshabilitada = op === ESTADOS.APROBADA && !habilitadaParaAprobar
                 return (
                   <button
                     key={op}
+                    type="button"
+                    disabled={deshabilitada}
+                    aria-disabled={deshabilitada}
                     onClick={e => handleSelect(e, op)}
                     style={{
                       display: 'flex',
@@ -353,21 +362,22 @@ export function MateriaNode({ data }) {
                       border: `1px solid ${activo ? opCfg.border : 'transparent'}`,
                       borderRadius: 5,
                       color: activo ? opCfg.text : t.textMuted,
+                      opacity: deshabilitada ? 0.45 : 1,
                       fontSize: 11,
                       fontFamily: "'Outfit', system-ui, sans-serif",
-                      cursor: 'pointer',
+                      cursor: deshabilitada ? 'not-allowed' : 'pointer',
                       marginBottom: 2,
                       transition: 'background 0.1s, color 0.1s',
                       userSelect: 'none',
                     }}
                     onMouseEnter={e => {
-                      if (!activo) {
+                      if (!activo && !deshabilitada) {
                         e.currentTarget.style.background = opCfg.bg
                         e.currentTarget.style.color = opCfg.text
                       }
                     }}
                     onMouseLeave={e => {
-                      if (!activo) {
+                      if (!activo && !deshabilitada) {
                         e.currentTarget.style.background = 'transparent'
                         e.currentTarget.style.color = t.textMuted
                       }
@@ -378,9 +388,55 @@ export function MateriaNode({ data }) {
                     {activo && (
                       <span style={{ marginLeft: 'auto', fontSize: 9, color: opCfg.badgeText, opacity: 0.6 }}>actual</span>
                     )}
+                    {deshabilitada && !activo && (
+                      <svg
+                        aria-hidden="true"
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={{ marginLeft: 'auto', flexShrink: 0, opacity: 0.75 }}
+                      >
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    )}
                   </button>
                 )
               })}
+              {!habilitadaParaAprobar && (
+                <div
+                  title={correlativasFaltantes?.length > 0
+                    ? `Debés aprobar: ${correlativasFaltantes.map(m => `${m.id} (${m.nombre})`).join(', ')}`
+                    : 'Debe correlativas sin aprobar'}
+                  style={{
+                    margin: '3px 2px 2px',
+                    padding: '5px 7px',
+                    borderRadius: 5,
+                    background: isDark ? 'rgba(184, 37, 67, 0.10)' : 'rgba(128, 0, 32, 0.05)',
+                    border: `1px solid ${t.border}`,
+                    fontSize: 9.5,
+                    lineHeight: 1.4,
+                    color: t.textMuted,
+                    userSelect: 'none',
+                  }}
+                >
+                  {correlativasFaltantes?.length > 0 ? (
+                    <>
+                      <span>{correlativasFaltantes.length === 1 ? 'Para aprobar falta: ' : 'Para aprobar faltan: '}</span>
+                      <span style={{ fontFamily: "'DM Mono', monospace", fontWeight: 600, color: t.textSecondary }}>
+                        {correlativasFaltantes.map(m => m.id).join(', ')}
+                      </span>
+                    </>
+                  ) : (
+                    'Debe correlativas sin aprobar'
+                  )}
+                </div>
+              )}
             </div>
           )}
         </>,

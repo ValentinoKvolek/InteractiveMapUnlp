@@ -120,7 +120,7 @@ function getIdsParaFoco(progreso, materias) {
   return materias.map(m => m.id)
 }
 
-function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, theme: t }) {
+function FlowInner({ materias, progreso, fijarEstado, puedeAprobar, puedeRendirFinal, correlativasFinalFaltantes, theme: t }) {
   const { fitView, setViewport, setCenter, getNode, getViewport } = useReactFlow()
   const isMobile = useIsMobile()
   const [nodes, setNodes, onNodesChange] = useNodesState([])
@@ -287,6 +287,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
         materia: m,
         estado: progreso[m.id],
         onFijar: (estado) => fijarEstado(m.id, estado),
+        puedeAprobar: puedeAprobar(m.id),
         puedeRendirFinal: puedeRendirFinal(m.id),
         correlativasFaltantes: correlativasFinalFaltantes(m.id),
       },
@@ -338,7 +339,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
         }
       }, 80)
     }
-  }, [materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, setViewport, t])
+  }, [materias, progreso, fijarEstado, puedeAprobar, puedeRendirFinal, correlativasFinalFaltantes, positions, setNodes, setEdges, fitView, setViewport, t])
 
   const renderedNodes = useMemo(() => {
     if (!highlightPath || !activeHover) return nodes
@@ -428,7 +429,7 @@ function FlowInner({ materias, progreso, fijarEstado, puedeRendirFinal, correlat
   )
 }
 
-export function DiagramaCarrera({ materias, progreso, fijarEstado, puedeRendirFinal, correlativasFinalFaltantes }) {
+export function DiagramaCarrera({ materias, progreso, fijarEstado, puedeAprobar, puedeRendirFinal, correlativasFinalFaltantes }) {
   const { theme } = useTheme()
   return (
     <div style={{ width: '100%', height: '100%' }}>
@@ -437,6 +438,7 @@ export function DiagramaCarrera({ materias, progreso, fijarEstado, puedeRendirFi
           materias={materias}
           progreso={progreso}
           fijarEstado={fijarEstado}
+          puedeAprobar={puedeAprobar}
           puedeRendirFinal={puedeRendirFinal}
           correlativasFinalFaltantes={correlativasFinalFaltantes}
           theme={theme}

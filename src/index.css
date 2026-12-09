@@ -59,6 +59,15 @@ body {
   display: none;
 }
 
+@keyframes correlativaShimmer {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: 36; }
+}
+
+.correlativa-edge-shimmer {
+  animation: correlativaShimmer 0.85s linear infinite;
+}
+
 /* Evita el blur de texto/bordes al hacer zoom en el diagrama: fuerza
    una capa de composición GPU dedicada en vez de un escalado por software */
 .react-flow__viewport {

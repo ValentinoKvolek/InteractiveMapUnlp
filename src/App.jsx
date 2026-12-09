@@ -41,7 +41,7 @@ export default function App() {
 function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
   const { theme: t, toggleTheme } = useTheme()
   const isMobile = useIsMobile()
-  const { progreso, fijarEstado, resetear, puedeRendirFinal, correlativasFinalFaltantes, stats } = useCarrera(materias, carreraInfo.id)
+  const { progreso, fijarEstado, resetear, puedeAprobar, puedeRendirFinal, correlativasFinalFaltantes, stats } = useCarrera(materias, carreraInfo.id)
   const [confirmarReset, setConfirmarReset] = useState(false)
   const [exportando, setExportando] = useState(false)
   const cardRef = useRef(null)
@@ -284,6 +284,7 @@ function MapaCarrera({ materias, carreraInfo, onCambiarCarrera }) {
           materias={materias}
           progreso={progreso}
           fijarEstado={fijarEstado}
+          puedeAprobar={puedeAprobar}
           puedeRendirFinal={puedeRendirFinal}
           correlativasFinalFaltantes={correlativasFinalFaltantes}
         />

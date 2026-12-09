@@ -88,10 +88,12 @@ Estados posibles (enum `ESTADOS`):
 
 Reglas de la máquina:
 - Al aprobar/regularizar una materia se recalcula automáticamente el estado del resto
-- `aprobada` y `final_pendiente` nunca se revierten automáticamente
+- No se puede marcar como `aprobada` si tiene alguna `correlativasFinal` sin aprobar (sí se permite `disponible`, `cursando`, `regular` y `final_pendiente`)
+- Si una materia `aprobada` pierde alguna correlativa aprobada, pasa automáticamente a `final_pendiente` (y vuelve a `aprobada` al recuperarla si no fue modificada explícitamente)
+- `final_pendiente` nunca se revierte a `bloqueada` automáticamente
 - El hook guarda en `localStorage` con claves `unlp-progreso-{carreraId}` y `unlp-saved-{carreraId}`
 
-Exports del hook: `{ progreso, fijarEstado, resetear, puedeRendirFinal, correlativasFinalFaltantes, stats }`
+Exports del hook: `{ progreso, fijarEstado, resetear, puedeAprobar, puedeRendirFinal, correlativasFinalFaltantes, stats }`
 
 ### `context/ThemeContext.jsx` — Sistema de temas
 
